@@ -1,0 +1,17 @@
+<div class="irc-terminal-shell">
+  <!-- 16-SLOT RING BUFFER FOR STAGING MESSAGES BEFORE SENDING -->
+  <div class="ring-bar">
+    <button id="spinPrevBtn" type="button">◀ SPIN</button>
+    <input type="text" id="ringInput" placeholder="Stage message in ring slot 0...">
+    <button id="spinNextBtn" type="button">SPIN ▶</button>
+    <button id="copyRingBtn" type="button">COPY</button>
+  </div>
+
+  <!-- OFFICIAL EFNET KIWI IRC WEBCHAT FRAME -->
+  <iframe
+    id="efnetFrame"
+    src="https://chat.efnet.org/"
+    title="EFnet WebChat"
+    loading="lazy"
+  ></iframe>
+</div>
