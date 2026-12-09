@@ -1,7 +1,28 @@
 let currentNick = "Guest";
 let currentChannel = "#general";
 let fullTimestampMode = true;
-const users = new Set(["@ChanOp", "Guest"]);
+const users = new Set(["@ChanOp", "+VoicedCat", "Guest"]);
+
+function renderUsers() {
+  userListEl.replaceChildren();
+
+  // Sort order: @ Operators first -> + Voiced users second -> Regular users third
+  const rank = (name) => (name.startsWith("@") ? 0 : name.startsWith("+") ? 1 : 2);
+  const sorted = Array.from(users).sort((a, b) => {
+    const diff = rank(a) - rank(b);
+    return diff !== 0 ? diff : a.localeCompare(b);
+  });
+
+  userCountEl.textContent = String(sorted.length);
+
+  sorted.forEach((u) => {
+    const li = document.createElement("li");
+    if (u.startsWith("@")) li.className = "op-user";
+    else if (u.startsWith("+")) li.className = "voice-user";
+    li.textContent = u;
+    userListEl.appendChild(li);
+  });
+}
 
 const msgWindow = document.getElementById("messageWindow");
 const userListEl = document.getElementById("userList");
@@ -80,11 +101,41 @@ function handleCommand(raw) {
 
   if (cmd === "/nick" && parts[1]) {
     const oldNick = currentNick;
-    users.delete(oldNick);
+    const prefix = users.has(`@${oldNick}`) ? "@" : users.has(`+${oldNick}`) ? "+" : "";
+    users.delete(`${prefix}${oldNick}`);
+
     currentNick = parts[1].replace(/[^a-zA-Z0-9_\-\[\]]/g, "").slice(0, 16) || oldNick;
-    users.add(currentNick);
+    users.add(`${prefix}${currentNick}`);
     renderUsers();
     appendMessage("", `${oldNick} is now known as ${currentNick}`, true);
+  } else if (cmd === "/mode" && parts[1] && parts[2]) {
+    const mode = parts[1];
+    const target = parts[2].replace(/^[@+]/, "");
+
+    if (mode === "+v" && users.has(target)) {
+      users.delete(target);
+      users.add(`+${target}`);
+      renderUsers();
+      appendMessage("", `${currentNick} sets mode +v on ${target}`, true);
+    } else if (mode === "-v" && users.has(`+${target}`)) {
+      users.delete(`+${target}`);
+      users.add(target);
+      renderUsers();
+      appendMessage("", `${currentNick} sets mode -v on ${target}`, true);
+    } else if (mode === "+o" && (users.has(target) || users.has(`+${target}`))) {
+      users.delete(target);
+      users.delete(`+${target}`);
+      users.add(`@${target}`);
+      renderUsers();
+      appendMessage("", `${currentNick} sets mode +o on ${target}`, true);
+    } else if (mode === "-o" && users.has(`@${target}`)) {
+      users.delete(`@${target}`);
+      users.add(target);
+      renderUsers();
+      appendMessage("", `${currentNick} sets mode -o on ${target}`, true);
+    } else {
+      appendMessage("", `Unable to apply mode ${mode} on ${target}`, true);
+    }
   } else if (cmd === "/join" && parts[1]) {
     currentChannel = parts[1].startsWith("#") ? parts[1] : `#${parts[1]}`;
     document.getElementById("activeChannel").textContent = currentChannel;
