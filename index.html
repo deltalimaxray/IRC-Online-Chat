@@ -2,61 +2,564 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>IRC Client — #000000 & #23EA57</title>
-  <link rel="stylesheet" href="style.css">
+  <title>In-Memory Blob IRC Buffer — #000000 & #23EA57</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg-black: #000000;
+      --green-bright: #23EA57;
+      --green-dark: #191F1B;
+      --orange-bright: #FF4E00;
+      --orange-dark: #591B00;
+      --water-bright: #1A88FF;
+      --sun-yellow: #FFD30A;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg-black);
+      color: var(--green-bright);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 940px;
+      height: 86vh;
+      background: var(--bg-black);
+      border: 1px solid var(--green-dark);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* TOP BAR */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--green-dark);
+      border-bottom: 1px solid #26332b;
+    }
+
+    .title-tag {
+      font-weight: bold;
+      color: var(--green-bright);
+      font-size: 0.95rem;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--bg-black);
+      color: var(--sun-yellow);
+      border: 1px solid var(--sun-yellow);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .pill.blob-btn {
+      color: var(--orange-bright);
+      border-color: var(--orange-bright);
+    }
+
+    .pill.blob-btn:hover {
+      background: var(--orange-dark);
+    }
+
+    /* BRIDGE CONNECTION BAR */
+    .bridge-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #050806;
+      border-bottom: 1px solid var(--green-dark);
+    }
+
+    .bridge-bar input {
+      background: var(--bg-black);
+      border: 1px solid var(--green-dark);
+      color: var(--green-bright);
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.8rem;
+    }
+
+    .bridge-bar input#wsUrl { flex: 2.2; color: var(--water-bright); }
+    .bridge-bar input#nickBox { flex: 0.9; }
+    .bridge-bar input#chanBox { flex: 0.9; color: var(--orange-bright); }
+
+    .bridge-bar button {
+      background: var(--green-dark);
+      color: var(--green-bright);
+      border: 1px solid var(--green-bright);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* LOCAL 16-SLOT RING BUFFER BAR */
+    .ring-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      background: var(--bg-black);
+      border-bottom: 1px solid var(--green-dark);
+      align-items: center;
+    }
+
+    .ring-label {
+      font-size: 0.72rem;
+      color: var(--orange-bright);
+      font-weight: bold;
+      min-width: 78px;
+    }
+
+    .ring-bar input {
+      flex: 1;
+      background: #050806;
+      border: 1px solid var(--orange-dark);
+      color: var(--sun-yellow);
+      padding: 6px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.82rem;
+    }
+
+    .ring-bar button {
+      background: var(--orange-dark);
+      color: var(--orange-bright);
+      border: 1px solid var(--orange-bright);
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* MAIN WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .msg-window {
+      flex: 1;
+      padding: 12px 14px;
+      overflow-y: auto;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .msg-line {
+      font-size: 0.88rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .msg-time { color: var(--orange-bright); margin-right: 8px; font-size: 0.78rem; }
+    .msg-nick { color: var(--orange-bright); font-weight: bold; margin-right: 8px; }
+    .msg-nick.self { color: var(--water-bright); }
+    .msg-text { color: var(--green-bright); }
+    .msg-sys  { color: var(--water-bright); font-style: italic; }
+
+    /* USER SIDEBAR */
+    .user-sidebar {
+      width: 195px;
+      background: #050806;
+      border-left: 1px solid var(--green-dark);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-head {
+      font-size: 0.72rem;
+      color: var(--sun-yellow);
+      font-weight: bold;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--green-dark);
+    }
+
+    .user-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.84rem;
+    }
+
+    .user-list li.op-user { color: var(--orange-bright); font-weight: bold; }
+    .user-list li.voice-user { color: var(--water-bright); font-weight: bold; }
+
+    /* BOTTOM SEND BAR */
+    .send-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--green-dark);
+      border-top: 1px solid #26332b;
+    }
+
+    .send-bar input {
+      flex: 1;
+      background: var(--bg-black);
+      color: var(--green-bright);
+      border: 1px solid #26332b;
+      padding: 9px 12px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    .send-bar button {
+      background: var(--orange-dark);
+      color: var(--orange-bright);
+      border: 1px solid var(--orange-bright);
+      padding: 9px 16px;
+      border-radius: 5px;
+      font-family: inherit;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
 
-  <div class="irc-app">
-<header class="channel-bar">
-  <span class="channel-name" id="activeChannel">#general</span>
-  <div style="display: flex; gap: 8px; align-items: center;">
-    <span class="status-pill" id="memMeter">MEM: 0.0 KB</span>
-    <button type="button" class="status-pill" id="blobBtn" style="cursor: pointer;">BLOB</button>
-    <button type="button" class="status-pill" id="modeToggle" style="cursor: pointer;">VIEW: EFNET IFRAME</button>
-    <button type="button" class="status-pill" id="timeToggle" style="cursor: pointer;">TIME: FULL</button>
-    <span class="status-pill" id="connStatus">LOCAL RING READY</span>
-  </div>
-      <div class="connect-bar" style="display: flex; gap: 6px; padding: 8px 16px; background: #050806; border-bottom: 1px solid #191F1B;">
-        <input type="text" id="wsUrlInput" value="wss://chat.efnet.org/webirc/kiwiirc/" placeholder="wss:// gateway URL" style="flex: 2; background: #000000; color: #1A88FF; border: 1px solid #191F1B; padding: 6px 8px; border-radius: 4px; font-family: inherit; font-size: 0.82rem;">
-        <input type="text" id="nickInput" value="Guest" placeholder="Nick" style="flex: 1; background: #000000; color: #23EA57; border: 1px solid #191F1B; padding: 6px 8px; border-radius: 4px; font-family: inherit; font-size: 0.82rem;">
-        <input type="text" id="chanInput" value="#efnet" placeholder="#channel" style="flex: 1; background: #000000; color: #FF4E00; border: 1px solid #191F1B; padding: 6px 8px; border-radius: 4px; font-family: inherit; font-size: 0.82rem;">
-        <button type="button" id="quickConnectBtn" style="background: #191F1B; color: #23EA57; border: 1px solid #23EA57; padding: 6px 12px; border-radius: 4px; font-family: inherit; font-weight: bold; cursor: pointer;">CONNECT</button>
+  <div class="app-shell">
+    <header class="top-bar">
+      <span class="title-tag" id="chanTitle">#efnet</span>
+      <div class="pill-group">
+        <span class="pill" id="memBadge">MEM: 0.0 KB</span>
+        <button type="button" class="pill blob-btn" id="spawnBlobBtn">SPAWN BLOB TAB</button>
+        <button type="button" class="pill blob-btn" id="saveBlobBtn">DOWNLOAD BLOB</button>
+        <span class="pill" id="netBadge">BUFFER READY</span>
       </div>
     </header>
 
-    <!-- LOCAL TERMINAL WORKSPACE -->
-    <main class="workspace" id="localWorkspace">
-      <section class="message-window" id="messageWindow" aria-live="polite"></section>
+    <!-- WEBSOCKET-TO-EFNET BRIDGE BAR -->
+    <div class="bridge-bar">
+      <input type="text" id="wsUrl" value="ws://127.0.0.1:8080" title="WebSocket bridge to irc.efnet.org:6667">
+      <input type="text" id="nickBox" value="CatGuest" maxlength="16">
+      <input type="text" id="chanBox" value="#efnet">
+      <button type="button" id="connectBtn">CONNECT</button>
+    </div>
 
+    <!-- 16-SLOT IN-MEMORY RING BUFFER -->
+    <div class="ring-bar">
+      <span class="ring-label" id="ringSlotLabel">RING [00/15]</span>
+      <button type="button" id="ringPrev">◀</button>
+      <input type="text" id="ringInput" placeholder="Stage message in memory ring...">
+      <button type="button" id="ringNext">▶</button>
+      <button type="button" id="ringPush">PUSH TO SEND</button>
+    </div>
+
+    <main class="workspace">
+      <section class="msg-window" id="msgWindow"></section>
       <aside class="user-sidebar">
-        <div class="sidebar-title">USERS (<span id="userCount">0</span>)</div>
+        <div class="sidebar-head">USERS (<span id="userCount">0</span>)</div>
         <ul class="user-list" id="userList"></ul>
       </aside>
     </main>
 
-    <!-- OFFICIAL EFNET WEBCHAT IFRAME (HIDDEN UNTIL TOGGLED) -->
-    <div id="efnetFrameWrap" style="display: none; flex: 1; background: #000000;">
-      <iframe
-        id="efnetIframe"
-        src="https://efnet.org"
-        title="EFnet WebChat"
-        style="width: 100%; height: 100%; border: none; background: #000000;"
-        loading="lazy"
-      ></iframe>
-    </div>
-
-    <form class="input-bar" id="chatForm" autocomplete="off">
-      <input
-        type="text"
-        id="msgInput"
-        placeholder="Type message or /nick, /mode +v, /join #channel..."
-        required
-      >
+    <form class="send-bar" id="chatForm" autocomplete="off">
+      <input type="text" id="msgInput" placeholder="Message or /nick, /mode +v, /join #channel, /clear..." required>
       <button type="submit">SEND</button>
     </form>
   </div>
 
-  <script src="app.js"></script>
+  <!-- SEEDED IN-MEMORY STATE FOR OFFLINE BLOB CLONES -->
+  <script id="memorySeed" type="application/json">{"logs":[],"ring":["","","","","","","","","","","","","","","",""]}</script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      let currentNick = "CatGuest";
+      let currentChannel = "#efnet";
+      let socket = null;
+      let ringIdx = 0;
+
+      const seedEl = document.getElementById("memorySeed");
+      let memoryState = { logs: [], ring: new Array(16).fill("") };
+      try {
+        const parsed = JSON.parse(seedEl.textContent || "{}");
+        if (Array.isArray(parsed.logs)) memoryState.logs = parsed.logs;
+        if (Array.isArray(parsed.ring) && parsed.ring.length === 16) memoryState.ring = parsed.ring;
+      } catch (_) {}
+
+      const users = new Set(["@ChanOp", "+VoicedCat", currentNick]);
+
+      const msgWindow = document.getElementById("msgWindow");
+      const userListEl = document.getElementById("userList");
+      const userCountEl = document.getElementById("userCount");
+      const memBadge = document.getElementById("memBadge");
+      const netBadge = document.getElementById("netBadge");
+      const ringInput = document.getElementById("ringInput");
+      const ringSlotLabel = document.getElementById("ringSlotLabel");
+
+      function formatTime(dateObj) {
+        const hh = String(dateObj.getHours()).padStart(2, "0");
+        const mm = String(dateObj.getMinutes()).padStart(2, "0");
+        const ss = String(dateObj.getSeconds()).padStart(2, "0");
+        const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
+        return `${hh}:${mm}:${ss}:${mmm}`;
+      }
+
+      function syncMemorySize() {
+        const raw = JSON.stringify(memoryState);
+        seedEl.textContent = raw;
+        const kb = (new TextEncoder().encode(raw).length / 1024).toFixed(2);
+        memBadge.textContent = `MEM: ${kb} KB`;
+      }
+
+      function renderLogEntry(entry, record = true) {
+        const row = document.createElement("div");
+        row.className = "msg-line";
+const timeSpan = document.createElement("span");
+timeSpan.className = "msg-time";
+timeSpan.textContent = [${entry.time}];
+row.appendChild(timeSpan);
+if (entry.sys) {
+const sysSpan = document.createElement("span");
+sysSpan.className = "msg-sys";
+sysSpan.textContent = * ${entry.text};
+row.appendChild(sysSpan);
+} else {
+const nickSpan = document.createElement("span");
+nickSpan.className = entry.nick === currentNick ? "msg-nick self" : "msg-nick";
+nickSpan.textContent = <${entry.nick}>;
+const textSpan = document.createElement("span");
+textSpan.className = "msg-text";
+textSpan.textContent = entry.text;
+row.append(nickSpan, textSpan);
+}
+msgWindow.appendChild(row);
+msgWindow.scrollTop = msgWindow.scrollHeight;
+if (record) {
+memoryState.logs.push(entry);
+if (memoryState.logs.length > 250) memoryState.logs.shift();
+syncMemorySize();
+}
+}
+function logMessage(nick, text, sys = false) {
+renderLogEntry({ time: formatTime(new Date()), nick, text, sys }, true);
+}
+function renderUsers() {
+userListEl.replaceChildren();
+const ops = [], voiced = [], regular = [];
+users.forEach((u) => {
+if (u.startsWith("@")) ops.push(u);
+else if (u.startsWith("+")) voiced.push(u);
+else regular.push(u);
+});
+ops.sort(); voiced.sort(); regular.sort();
+const ordered = [...ops, ...voiced, ...regular];
+userCountEl.textContent = String(ordered.length);
+ordered.forEach((u) => {
+const li = document.createElement("li");
+if (u.startsWith("@")) li.className = "op-user";
+else if (u.startsWith("+")) li.className = "voice-user";
+li.textContent = u;
+userListEl.appendChild(li);
+});
+}
+function syncRingUI() {
+ringSlotLabel.textContent = RING [${String(ringIdx).padStart(2, "0")}/15];
+ringInput.value = memoryState.ring[ringIdx] || "";
+}
+ringInput.addEventListener("input", (e) => {
+memoryState.ring[ringIdx] = e.target.value;
+syncMemorySize();
+});
+document.getElementById("ringPrev").addEventListener("click", () => {
+ringIdx = (ringIdx - 1 + 16) % 16;
+syncRingUI();
+});
+document.getElementById("ringNext").addEventListener("click", () => {
+ringIdx = (ringIdx + 1) % 16;
+syncRingUI();
+});
+document.getElementById("ringPush").addEventListener("click", () => {
+const staged = memoryState.ring[ringIdx].trim();
+if (!staged) return;
+sendOrCommand(staged);
+});
+function sendRaw(cmd) {
+if (socket && socket.readyState === WebSocket.OPEN) {
+socket.send(${cmd}\r\n);
+return true;
+}
+return false;
+}
+function connectWebSocket() {
+const url = document.getElementById("wsUrl").value.trim();
+const nick = document.getElementById("nickBox").value.trim();
+const chan = document.getElementById("chanBox").value.trim();
+if (nick) currentNick = nick;
+if (chan) currentChannel = chan.startsWith("#") ? chan : #${chan};
+document.getElementById("chanTitle").textContent = currentChannel;
+if (socket) socket.close();
+netBadge.textContent = "CONNECTING...";
+logMessage("", Opening WebSocket bridge ${url} -> irc.efnet.org:6667 (${currentChannel})..., true);
+try {
+socket = new WebSocket(url);
+} catch (err) {
+netBadge.textContent = "BRIDGE ERROR";
+logMessage("", Socket error: ${err.message}, true);
+return;
+}
+socket.addEventListener("open", () => {
+netBadge.textContent = "LIVE BRIDGE";
+sendRaw(NICK ${currentNick});
+sendRaw(USER ${currentNick} 0 * :InMemoryBlobIRC);
+});
+socket.addEventListener("message", (ev) => {
+const lines = String(ev.data).split("\r\n");
+for (const line of lines) {
+if (!line) continue;
+if (line.startsWith("PING ")) {
+sendRaw(PONG ${line.slice(5)});
+continue;
+}
+if (line.includes(" 001 ")) {
+users.clear();
+users.add(currentNick);
+renderUsers();
+sendRaw(JOIN ${currentChannel});
+}
+const namesMatch = line.match(/ 353 [^ ]+ [@=] (#[^ ]+) :(.+)$/);
+if (namesMatch) {
+namesMatch[2].trim().split(/\s+/).forEach((n) => users.add(n));
+renderUsers();
+continue;
+}
+const privMatch = line.match(/^:([^!]+)!. PRIVMSG ([^ ]+) :(.+)$/);
+if (privMatch) {
+logMessage(privMatch[1], privMatch[3], false);
+continue;
+}
+const joinMatch = line.match(/^:([^!]+)!.* JOIN :?(#[^ ]+)/);
+if (joinMatch) {
+users.add(joinMatch[1]);
+renderUsers();
+logMessage("", ${joinMatch[1]} joined ${joinMatch[2]}, true);
+}
+}
+});
+socket.addEventListener("close", () => {
+netBadge.textContent = "OFFLINE BUFFER";
+logMessage("", "Bridge closed. Application continues running in browser memory.", true);
+socket = null;
+});
+socket.addEventListener("error", () => {
+logMessage("", "Bridge unreachable. Start local WebSocket-to-TCP relay (e.g. websockify 8080 irc.efnet.org:6667) or use offline memory buffer.", true);
+});
+}
+document.getElementById("connectBtn").addEventListener("click", connectWebSocket);
+function buildStandaloneBlob() {
+syncMemorySize();
+const htmlSource = "\n" + document.documentElement.outerHTML;
+return new Blob([htmlSource], { type: "text/html;charset=utf-8" });
+}
+// Open a pure in-memory blob:// clone in a new tab (runs with zero host website)
+document.getElementById("spawnBlobBtn").addEventListener("click", () => {
+const blob = buildStandaloneBlob();
+const blobUrl = URL.createObjectURL(blob);
+window.open(blobUrl, "_blank");
+logMessage("", Spawned live in-memory Blob instance (${(blob.size / 1024).toFixed(2)} KB)., true);
+});
+// Download single-file HTML snapshot
+document.getElementById("saveBlobBtn").addEventListener("click", () => {
+const blob = buildStandaloneBlob();
+const a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = efnet-memory-buffer-${Date.now()}.html;
+a.click();
+URL.revokeObjectURL(a.href);
+});
+function sendOrCommand(raw) {
+if (raw.startsWith("/")) {
+const parts = raw.split(/\s+/);
+const cmd = parts[0].toLowerCase();
+if (cmd === "/nick" && parts[1]) {
+const old = currentNick;
+users.delete(old);
+currentNick = parts[1].slice(0, 16);
+users.add(currentNick);
+sendRaw(NICK ${currentNick});
+renderUsers();
+logMessage("", ${old} is now known as ${currentNick}, true);
+} else if (cmd === "/mode" && parts[1] === "+v" && parts[2] && users.has(parts[2])) {
+users.delete(parts[2]);
+users.add(+${parts[2]});
+sendRaw(MODE ${currentChannel} +v ${parts[2]});
+renderUsers();
+logMessage("", ${currentNick} sets mode +v on ${parts[2]}, true);
+} else if (cmd === "/join" && parts[1]) {
+currentChannel = parts[1].startsWith("#") ? parts[1] : #${parts[1]};
+document.getElementById("chanTitle").textContent = currentChannel;
+sendRaw(JOIN ${currentChannel});
+logMessage("", Joined ${currentChannel}, true);
+} else if (cmd === "/clear") {
+msgWindow.replaceChildren();
+memoryState.logs = [];
+syncMemorySize();
+} else {
+logMessage("", Command: ${cmd}, true);
+}
+} else {
+sendRaw(PRIVMSG ${currentChannel} :${raw});
+logMessage(currentNick, raw, false);
+}
+}
+document.getElementById("chatForm").addEventListener("submit", (e) => {
+e.preventDefault();
+const input = document.getElementById("msgInput");
+const val = input.value.trim();
+if (!val) return;
+sendOrCommand(val);
+input.value = "";
+});
+// Restore any logs seeded inside the Blob snapshot
+if (memoryState.logs.length > 0) {
+memoryState.logs.forEach((entry) => renderLogEntry(entry, false));
+} else {
+logMessage("", "In-memory IRC buffer initialized. Click SPAWN BLOB TAB to run completely detached in RAM.", true);
+}
+renderUsers();
+syncRingUI();
+syncMemorySize();
+});
+  </script>
 </body>
 </html>
