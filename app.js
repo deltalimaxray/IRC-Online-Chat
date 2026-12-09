@@ -317,6 +317,33 @@ appendMessage("", Unknown command: ${cmd}. Type /help for commands., true);
 }
 }
 if (timeToggleBtn) {
+  if (quickConnectBtn) {
+  quickConnectBtn.addEventListener("click", () => {
+    const urlEl = document.getElementById("wsUrlInput");
+    const nickEl = document.getElementById("nickInput");
+    const chanEl = document.getElementById("chanInput");
+
+    const url = urlEl ? urlEl.value.trim() : "";
+    const nick = nickEl ? nickEl.value.trim() : "";
+    const chan = chanEl ? chanEl.value.trim() : "";
+
+    // Automatically switch back to local terminal view when connecting via WebSocket
+    if (showingIframe && modeToggleBtn) modeToggleBtn.click();
+    if (url && typeof connectLive === "function") {
+      connectLive(url, nick, chan);
+    }
+  });
+}
+if (modeToggleBtn && localWorkspace && efnetFrameWrap) {
+  modeToggleBtn.addEventListener("click", () => {
+    showingIframe = !showingIframe;
+    localWorkspace.style.display = showingIframe ? "none" : "flex";
+    if (chatForm) chatForm.style.display = showingIframe ? "none" : "flex";
+    efnetFrameWrap.style.display = showingIframe ? "block" : "none";
+    modeToggleBtn.textContent = showingIframe ? "VIEW: LOCAL TERMINAL" : "VIEW: EFNET IFRAME";
+    setStatus(showingIframe ? "EFNET WEBCHAT" : "LOCAL RING READY", showingIframe);
+  });
+}
 timeToggleBtn.addEventListener("click", () => {
 fullTimestampMode = !fullTimestampMode;
 timeToggleBtn.textContent = fullTimestampMode ? "TIME: FULL" : "TIME: SHORT";
