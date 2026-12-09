@@ -1,5 +1,6 @@
 let currentNick = "Guest";
 let currentChannel = "#general";
+let fullTimestampMode = true;
 const users = new Set(["@ChanOp", "Guest"]);
 
 const msgWindow = document.getElementById("messageWindow");
@@ -7,29 +8,36 @@ const userListEl = document.getElementById("userList");
 const userCountEl = document.getElementById("userCount");
 const chatForm = document.getElementById("chatForm");
 const msgInput = document.getElementById("msgInput");
+const timeToggleBtn = document.getElementById("timeToggle");
 
-function getTimestamp() {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  const ss = String(now.getSeconds()).padStart(2, "0");
-  const mmm = String(now.getMilliseconds()).padStart(3, "0");
+function formatTimeParts(dateObj, perfVal) {
+  const hh = String(dateObj.getHours()).padStart(2, "0");
+  const mm = String(dateObj.getMinutes()).padStart(2, "0");
 
-  // Extract sub-millisecond fractional part from performance.now() for nanoseconds (000–999)
-  const perf = performance.now();
-  const subMs = perf - Math.floor(perf);
+  if (!fullTimestampMode) {
+    return `${hh}:${mm}`;
+  }
+
+  const sss = String(dateObj.getSeconds()).padStart(3, "0");
+  const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
+  const subMs = perfVal - Math.floor(perfVal);
   const nnn = String(Math.floor((subMs * 1000000) % 1000)).padStart(3, "0");
 
-  return `${hh}:${mm}:${ss}:${mmm}:${nnn}`;
+  return `${hh}:${mm}:${sss}:${mmm}:${nnn}`;
 }
 
 function appendMessage(nick, text, isSystem = false) {
   const row = document.createElement("div");
   row.className = "msg-line";
 
+  const now = new Date();
+  const perf = performance.now();
+
   const timeSpan = document.createElement("span");
   timeSpan.className = "msg-time";
-  timeSpan.textContent = `[${getTimestamp()}]`;
+  timeSpan.dataset.ts = String(now.getTime());
+  timeSpan.dataset.perf = String(perf);
+  timeSpan.textContent = `[${formatTimeParts(now, perf)}]`;
   row.appendChild(timeSpan);
 
   if (isSystem) {
@@ -87,6 +95,19 @@ function handleCommand(raw) {
   } else {
     appendMessage("", `Unknown command: ${cmd}`, true);
   }
+}
+
+if (timeToggleBtn) {
+  timeToggleBtn.addEventListener("click", () => {
+    fullTimestampMode = !fullTimestampMode;
+    timeToggleBtn.textContent = fullTimestampMode ? "TIME: FULL" : "TIME: SHORT";
+
+    document.querySelectorAll(".msg-time").forEach((el) => {
+      const d = new Date(Number(el.dataset.ts));
+      const p = Number(el.dataset.perf);
+      el.textContent = `[${formatTimeParts(d, p)}]`;
+    });
+  });
 }
 
 chatForm.addEventListener("submit", (e) => {
