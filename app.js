@@ -18,7 +18,7 @@ function formatTimeParts(dateObj) {
     return `${hh}:${mm}`;
   }
 
-  const sss = String(dateObj.getSeconds()).padStart(3, "0");
+  const ss = String(dateObj.getSeconds()).padStart(2, "0");
   const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
 
   return `${hh}:${mm}:${ss}:${mmm}`;
