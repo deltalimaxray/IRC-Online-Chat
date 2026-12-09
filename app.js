@@ -2,6 +2,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentNick = "Guest";
   let currentChannel = "#general";
   let fullTimestampMode = true;
+  let socket = null;
+
   const users = new Set(["@ChanOp", "+VoicedCat", "Guest"]);
 
   const msgWindow = document.getElementById("messageWindow");
@@ -10,18 +12,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const chatForm = document.getElementById("chatForm");
   const msgInput = document.getElementById("msgInput");
   const timeToggleBtn = document.getElementById("timeToggle");
+  const connStatusEl = document.getElementById("connStatus");
+  const activeChannelEl = document.getElementById("activeChannel");
+
+  function setStatus(label, isLive = false) {
+    if (!connStatusEl) return;
+    connStatusEl.textContent = label;
+    connStatusEl.style.color = isLive ? "#23EA57" : "#FFD30A";
+    connStatusEl.style.borderColor = isLive ? "#23EA57" : "#FFD30A";
+  }
 
   function formatTimeParts(dateObj) {
     const hh = String(dateObj.getHours()).padStart(2, "0");
     const mm = String(dateObj.getMinutes()).padStart(2, "0");
-
-    if (!fullTimestampMode) {
-      return `${hh}:${mm}`;
-    }
+    if (!fullTimestampMode) return `${hh}:${mm}`;
 
     const ss = String(dateObj.getSeconds()).padStart(2, "0");
     const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
-
     return `${hh}:${mm}:${ss}:${mmm}`;
   }
 
@@ -32,7 +39,6 @@ document.addEventListener("DOMContentLoaded", () => {
     row.className = "msg-line";
 
     const now = new Date();
-
     const timeSpan = document.createElement("span");
     timeSpan.className = "msg-time";
     timeSpan.dataset.ts = String(now.getTime());
@@ -90,89 +96,236 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function sendRaw(line) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(`${line}\r\n`);
+      return true;
+    }
+    return false;
+  }
+
+  function connectLive(wsUrl, nickArg, chanArg) {
+    if (socket) {
+      socket.close();
+      socket = null;
+    }
+
+    if (nickArg) currentNick = nickArg;
+    if (chanArg) currentChannel = chanArg.startsWith("#") ? chanArg : `#${chanArg}`;
+    if (activeChannelEl) activeChannelEl.textContent = currentChannel;
+
+    setStatus("CONNECTING...", false);
+    appendMessage("", `Connecting to ${wsUrl} as ${currentNick}...`, true);
+
+    try {
+      socket = new WebSocket(wsUrl);
+    } catch (err) {
+      setStatus("LOCAL RING READY", false);
+      appendMessage("", `WebSocket error: ${err.message}`, true);
+      return;
+    }
+
+    socket.addEventListener("open", () => {
+      setStatus("LIVE IRC", true);
+      sendRaw(`NICK ${currentNick}`);
+      sendRaw(`USER ${currentNick} 0 * :GitHub Pages WebIRC`);
+    });
+
+    socket.addEventListener("message", (event) => {
+      const lines = String(event.data).split("\r\n");
+      for (const line of lines) {
+        if (!line) continue;
+
+        if (line.startsWith("PING ")) {
+          sendRaw(`PONG ${line.slice(5)}`);
+          continue;
+        }
+
+        // Welcome numeric 001 -> auto-join target channel
+        if (line.includes(" 001 ")) {
+          users.clear();
+          users.add(currentNick);
+          renderUsers();
+          sendRaw(`JOIN ${currentChannel}`);
+        }
+
+        // 353 NAMES reply -> populate user sidebar
+        const namesMatch = line.match(/ 353 [^ ]+ [@=*] (#[^ ]+) :(.+)$/);
+        if (namesMatch) {
+          namesMatch[2].trim().split(/\s+/).forEach((n) => users.add(n));
+          renderUsers();
+          continue;
+        }
+
+        // Standard PRIVMSG
+        const privMatch = line.match(/^:([^!]+)!.* PRIVMSG ([^ ]+) :(.+)$/);
+        if (privMatch) {
+          const sender = privMatch[1];
+          const target = privMatch[2];
+          let body = privMatch[3];
+
+          if (body.startsWith("\x01ACTION ") && body.endsWith("\x01")) {
+            appendMessage("", `${sender} ${body.slice(8, -1)}`, true);
+          } else if (target === currentNick) {
+            appendMessage(`[PM] ${sender}`, body, false);
+          } else {
+            appendMessage(sender, body, false);
+          }
+          continue;
+        }
+
+        // JOIN / PART / QUIT events
+        const joinMatch = line.match(/^:([^!]+)!.* JOIN :?(#[^ ]+)/);
+        if (joinMatch) {
+          users.add(joinMatch[1]);
+          renderUsers();
+          appendMessage("", `${joinMatch[1]} joined ${joinMatch[2]}`, true);
+          continue;
+        }
+
+        const partMatch = line.match(/^:([^!]+)!.* (PART|QUIT)/);
+        if (partMatch) {
+          const leaver = partMatch[1];
+          users.delete(leaver);
+          users.delete(`@${leaver}`);
+          users.delete(`+${leaver}`);
+          renderUsers();
+          appendMessage("", `${leaver} left (${partMatch[2]})`, true);
+        }
+      }
+    });
+
+    socket.addEventListener("close", () => {
+      setStatus("DISCONNECTED", false);
+      appendMessage("", "Connection closed. Back in local mode.", true);
+      socket = null;
+    });
+
+    socket.addEventListener("error", () => {
+      appendMessage("", "WebSocket connection failed (check wss:// URL or gateway CORS/TLS).", true);
+    });
+  }
+
   function handleCommand(raw) {
     const parts = raw.trim().split(/\s+/);
     const cmd = parts[0].toLowerCase();
 
-    if (cmd === "/nick" && parts[1]) {
+    if (cmd === "/help") {
+      appendMessage("", "Commands: /connect <wss://url> [nick] [#chan], /disconnect, /join <#chan>, /part, /nick <name>, /me <action>, /msg <nick> <text>, /mode <+v|-v|+o|-o> <nick>, /topic <text>, /whois <nick>, /kick <nick>, /clear", true);
+    } else if (cmd === "/connect" && parts[1]) {
+      connectLive(parts[1], parts[2], parts[3]);
+    } else if (cmd === "/disconnect") {
+      if (socket) socket.close();
+      else appendMessage("", "Not currently connected to a live server.", true);
+    } else if (cmd === "/nick" && parts[1]) {
       const oldNick = currentNick;
       const prefix = users.has(`@${oldNick}`) ? "@" : users.has(`+${oldNick}`) ? "+" : "";
       users.delete(`${prefix}${oldNick}`);
 
       currentNick = parts[1].replace(/[^a-zA-Z0-9_\-\[\]]/g, "").slice(0, 16) || oldNick;
       users.add(`${prefix}${currentNick}`);
+      sendRaw(`NICK ${currentNick}`);
       renderUsers();
       appendMessage("", `${oldNick} is now known as ${currentNick}`, true);
+    } else if (cmd === "/me" && parts.length > 1) {
+      const actionText = raw.trim().slice(4);
+      sendRaw(`PRIVMSG ${currentChannel} :\x01ACTION ${actionText}\x01`);
+      appendMessage("", `${currentNick} ${actionText}`, true);
+    } else if (cmd === "/msg" && parts[1] && parts.length > 2) {
+      const target = parts[1];
+      const pmText = parts.slice(2).join(" ");
+      sendRaw(`PRIVMSG ${target} :${pmText}`);
+      appendMessage(`-> ${target}`, pmText, false);
+    } else if (cmd === "/topic" && parts.length > 1) {
+      const topicText = raw.trim().slice(7);
+      sendRaw(`TOPIC ${currentChannel} :${topicText}`);
+      if (activeChannelEl) activeChannelEl.textContent = `${currentChannel} — ${topicText}`;
+      appendMessage("", `${currentNick} changed topic to: ${topicText}`, true);
+    } else if (cmd === "/whois" && parts[1]) {
+      const target = parts[1].replace(/^[@+]/, "");
+      sendRaw(`WHOIS ${target}`);
+      const role = users.has(`@${target}`) ? "Channel Operator (@)" : users.has(`+${target}`) ? "Voiced (+v)" : "Regular User";
+      appendMessage("", `[WHOIS ${target}] Channel: ${currentChannel} | Role: ${role}`, true);
+    } else if (cmd === "/kick" && parts[1]) {
+      const target = parts[1].replace(/^[@+]/, "");
+      const reason = parts.slice(2).join(" ") || "Removed by operator";
+      sendRaw(`KICK ${currentChannel} ${target} :${reason}`);
+      users.delete(target);
+      users.delete(`@${target}`);
+      users.delete(`+${target}`);
+      renderUsers();
+      appendMessage("", `${target} was kicked from ${currentChannel} (${reason})`, true);
+    } else if (cmd === "/part") {
+      sendRaw(`PART ${currentChannel}`);
+      users.clear();
+      renderUsers();
+      appendMessage("", `Left ${currentChannel}`, true);
     } else if (cmd === "/mode" && parts[1] && parts[2]) {
       const mode = parts[1];
       const target = parts[2].replace(/^[@+]/, "");
+      sendRaw(`MODE ${currentChannel} ${mode} ${target}`);
 
       if (mode === "+v" && users.has(target)) {
         users.delete(target);
         users.add(`+${target}`);
         renderUsers();
-        appendMessage("", `${currentNick} sets mode +v on ${target}`, true);
-      } else if (mode === "-v" && users.has(`+${target}`)) {
-        users.delete(`+${target}`);
-        users.add(target);
-        renderUsers();
-        appendMessage("", `${currentNick} sets mode -v on ${target}`, true);
-      } else if (mode === "+o" && (users.has(target) || users.has(`+${target}`))) {
-        users.delete(target);
-        users.delete(`+${target}`);
-        users.add(`@${target}`);
-        renderUsers();
-        appendMessage("", `${currentNick} sets mode +o on ${target}`, true);
-      } else if (mode === "-o" && users.has(`@${target}`)) {
-        users.delete(`@${target}`);
-        users.add(target);
-        renderUsers();
-        appendMessage("", `${currentNick} sets mode -o on ${target}`, true);
-      } else {
-        appendMessage("", `Unable to apply mode ${mode} on ${target}`, true);
-      }
-    } else if (cmd === "/join" && parts[1]) {
-      currentChannel = parts[1].startsWith("#") ? parts[1] : `#${parts[1]}`;
-      const chEl = document.getElementById("activeChannel");
-      if (chEl) chEl.textContent = currentChannel;
-      if (msgWindow) msgWindow.replaceChildren();
-      appendMessage("", `Joined ${currentChannel}`, true);
-    } else if (cmd === "/clear") {
-      if (msgWindow) msgWindow.replaceChildren();
-    } else {
-      appendMessage("", `Unknown command: ${cmd}`, true);
-    }
-  }
-
-  if (timeToggleBtn) {
-    timeToggleBtn.addEventListener("click", () => {
-      fullTimestampMode = !fullTimestampMode;
-      timeToggleBtn.textContent = fullTimestampMode ? "TIME: FULL" : "TIME: SHORT";
-
-      document.querySelectorAll(".msg-time").forEach((el) => {
-        const d = new Date(Number(el.dataset.ts));
-        el.textContent = `[${formatTimeParts(d)}]`;
-      });
-    });
-  }
-
-  if (chatForm) {
-    chatForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const val = msgInput.value.trim();
-      if (!val) return;
-
-      if (val.startsWith("/")) {
-        handleCommand(val);
-      } else {
-        appendMessage(currentNick, val, false);
-      }
-
-      msgInput.value = "";
-    });
-  }
-
-  // Initial welcome state
-  renderUsers();
-  appendMessage("", `Connected to ${currentChannel}. Use /nick <name>, /mode +v <nick>, or /join <#channel>.`, true);
+appendMessage("", ${currentNick} sets mode +v on ${target}, true);
+} else if (mode === "-v" && users.has(+${target})) {
+users.delete(+${target});
+users.add(target);
+renderUsers();
+appendMessage("", ${currentNick} sets mode -v on ${target}, true);
+} else if (mode === "+o" && (users.has(target) || users.has(+${target}))) {
+users.delete(target);
+users.delete(+${target});
+users.add(@${target});
+renderUsers();
+appendMessage("", ${currentNick} sets mode +o on ${target}, true);
+} else if (mode === "-o" && users.has(@${target})) {
+users.delete(@${target});
+users.add(target);
+renderUsers();
+appendMessage("", ${currentNick} sets mode -o on ${target}, true);
+} else {
+appendMessage("", Mode ${mode} sent for ${target}, true);
+}
+} else if (cmd === "/join" && parts[1]) {
+currentChannel = parts[1].startsWith("#") ? parts[1] : #${parts[1]};
+if (activeChannelEl) activeChannelEl.textContent = currentChannel;
+msgWindow.replaceChildren();
+sendRaw(JOIN ${currentChannel});
+appendMessage("", Joined ${currentChannel}, true);
+} else if (cmd === "/clear") {
+msgWindow.replaceChildren();
+} else {
+appendMessage("", Unknown command: ${cmd}. Type /help for commands., true);
+}
+}
+if (timeToggleBtn) {
+timeToggleBtn.addEventListener("click", () => {
+fullTimestampMode = !fullTimestampMode;
+timeToggleBtn.textContent = fullTimestampMode ? "TIME: FULL" : "TIME: SHORT";
+document.querySelectorAll(".msg-time").forEach((el) => {
+const d = new Date(Number(el.dataset.ts));
+el.textContent = [${formatTimeParts(d)}];
+});
+});
+}
+if (chatForm) {
+chatForm.addEventListener("submit", (e) => {
+e.preventDefault();
+const val = msgInput.value.trim();
+if (!val) return;
+if (val.startsWith("/")) {
+handleCommand(val);
+} else {
+sendRaw(PRIVMSG ${currentChannel} :${val});
+appendMessage(currentNick, val, false);
+}
+msgInput.value = "";
+});
+}
+// Initial welcome state
+renderUsers();
+appendMessage("", Connected to ${currentChannel}. Type /help for all commands or /connect <wss://gateway> to go live., true);
 });
