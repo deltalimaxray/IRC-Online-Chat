@@ -21,7 +21,7 @@ function formatTimeParts(dateObj) {
   const sss = String(dateObj.getSeconds()).padStart(3, "0");
   const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
 
-  return `${hh}:${mm}:${sss}:${mmm}`;
+  return `${hh}:${mm}:${ss}:${mmm}`;
 }
 
 function appendMessage(nick, text, isSystem = false) {
