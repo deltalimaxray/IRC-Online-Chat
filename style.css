@@ -83,27 +83,28 @@ body {
 }
 
 .msg-time {
-  color: #52795e;
+  color: #FF4E00;
+  opacity: 0.85;
   margin-right: 8px;
   font-size: 0.8rem;
 }
 
 .msg-nick {
-  color: var(--orange-bright);
+  color: #FF4E00;
   font-weight: bold;
   margin-right: 8px;
 }
 
 .msg-nick.self {
-  color: var(--green-bright);
+  color: #1A88FF;
 }
 
 .msg-text {
-  color: #DCEDE5;
+  color: #23EA57;
 }
 
 .msg-system {
-  color: var(--water-bright);
+  color: #1A88FF;
   font-style: italic;
 }
 
