@@ -9,11 +9,14 @@
 
   <div class="irc-app">
     <!-- TOP CHANNEL HEADER -->
-    <header class="channel-bar">
-      <span class="channel-name" id="activeChannel">#general</span>
-      <span class="status-pill" id="connStatus">LOCAL RING READY</span>
-    </header>
-
+<header class="channel-bar">
+  <span class="channel-name" id="activeChannel">#general</span>
+  <div style="display: flex; gap: 8px; align-items: center;">
+    <button type="button" class="status-pill" id="timeToggle" style="cursor: pointer;">TIME: FULL</button>
+    <span class="status-pill" id="connStatus">LOCAL RING READY</span>
+  </div>
+</header>
+    
     <!-- MAIN WORKSPACE: LEFT-ALIGNED MESSAGES + RIGHT USER LIST -->
     <main class="workspace">
       <section class="message-window" id="messageWindow" aria-live="polite"></section>
