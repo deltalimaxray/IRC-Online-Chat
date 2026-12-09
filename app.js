@@ -4,6 +4,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let fullTimestampMode = true;
   let socket = null;
 
+  const quickConnectBtn = document.getElementById("quickConnectBtn");
+if (quickConnectBtn) {
+  quickConnectBtn.addEventListener("click", () => {
+    const url = document.getElementById("wsUrlInput").value.trim();
+    const nick = document.getElementById("nickInput").value.trim();
+    const chan = document.getElementById("chanInput").value.trim();
+    if (url) connectLive(url, nick, chan);
+  });
+}
   const users = new Set(["@ChanOp", "+VoicedCat", "Guest"]);
 
   const msgWindow = document.getElementById("messageWindow");
