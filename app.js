@@ -36,7 +36,7 @@ const chatForm = document.getElementById("chatForm");
 const msgInput = document.getElementById("msgInput");
 const timeToggleBtn = document.getElementById("timeToggle");
 
-function formatTimeParts(dateObj, perfVal) {
+function formatTimeParts(dateObj) {
   const hh = String(dateObj.getHours()).padStart(2, "0");
   const mm = String(dateObj.getMinutes()).padStart(2, "0");
 
@@ -46,10 +46,37 @@ function formatTimeParts(dateObj, perfVal) {
 
   const sss = String(dateObj.getSeconds()).padStart(3, "0");
   const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
-  const subMs = perfVal - Math.floor(perfVal);
-  const nnn = String(Math.floor((subMs * 1000000) % 1000)).padStart(3, "0");
 
-  return `${hh}:${mm}:${sss}:${mmm}:${nnn}`;
+  return `${hh}:${mm}:${sss}:${mmm}`;
+}
+
+function renderUsers() {
+  userListEl.replaceChildren();
+
+  const ops = [];
+  const voiced = [];
+  const regular = [];
+
+  users.forEach((u) => {
+    if (u.startsWith("@")) ops.push(u);
+    else if (u.startsWith("+")) voiced.push(u);
+    else regular.push(u);
+  });
+
+  ops.sort((a, b) => a.localeCompare(b));
+  voiced.sort((a, b) => a.localeCompare(b));
+  regular.sort((a, b) => a.localeCompare(b));
+
+  const ordered = [...ops, ...voiced, ...regular];
+  userCountEl.textContent = String(ordered.length);
+
+  ordered.forEach((u) => {
+    const li = document.createElement("li");
+    if (u.startsWith("@")) li.className = "op-user";
+    else if (u.startsWith("+")) li.className = "voice-user";
+    li.textContent = u;
+    userListEl.appendChild(li);
+  });
 }
 
 function appendMessage(nick, text, isSystem = false) {
