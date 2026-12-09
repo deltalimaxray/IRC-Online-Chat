@@ -1,17 +1,41 @@
-<div class="irc-terminal-shell">
-  <!-- 16-SLOT RING BUFFER FOR STAGING MESSAGES BEFORE SENDING -->
-  <div class="ring-bar">
-    <button id="spinPrevBtn" type="button">◀ SPIN</button>
-    <input type="text" id="ringInput" placeholder="Stage message in ring slot 0...">
-    <button id="spinNextBtn" type="button">SPIN ▶</button>
-    <button id="copyRingBtn" type="button">COPY</button>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IRC Client — #000000 & #23EA57</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="irc-app">
+    <!-- TOP CHANNEL HEADER -->
+    <header class="channel-bar">
+      <span class="channel-name" id="activeChannel">#general</span>
+      <span class="status-pill" id="connStatus">LOCAL RING READY</span>
+    </header>
+
+    <!-- MAIN WORKSPACE: LEFT-ALIGNED MESSAGES + RIGHT USER LIST -->
+    <main class="workspace">
+      <section class="message-window" id="messageWindow" aria-live="polite"></section>
+
+      <aside class="user-sidebar">
+        <div class="sidebar-title">USERS (<span id="userCount">0</span>)</div>
+        <ul class="user-list" id="userList"></ul>
+      </aside>
+    </main>
+
+    <!-- BOTTOM TEXT ENTRY -->
+    <form class="input-bar" id="chatForm" autocomplete="off">
+      <input
+        type="text"
+        id="msgInput"
+        placeholder="Type message or /nick, /join #channel..."
+        required
+      >
+      <button type="submit">SEND</button>
+    </form>
   </div>
 
-  <!-- OFFICIAL EFNET KIWI IRC WEBCHAT FRAME -->
-  <iframe
-    id="efnetFrame"
-    src="https://chat.efnet.org/"
-    title="EFnet WebChat"
-    loading="lazy"
-  ></iframe>
-</div>
+  <script src="app.js"></script>
+</body>
+</html>
