@@ -149,6 +149,11 @@ body {
   font-weight: bold;
 }
 
+.user-list li.voice-user {
+  color: #1A88FF;
+  font-weight: bold;
+}
+
 /* BOTTOM INPUT BAR */
 .input-bar {
   display: flex;
