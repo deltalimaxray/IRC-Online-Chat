@@ -5,12 +5,77 @@ let fullTimestampMode = true;
 let socket = null;
 let showingIframe = false;
 
+const memMeterEl = document.getElementById("memMeter");
+const blobBtn = document.getElementById("blobBtn");
+
+function updateMemoryMeter() {
+  if (!memMeterEl) return;
+  const raw = localStorage.getItem(MEMORY_KEY) || "";
+  const bytes = new TextEncoder().encode(raw).length;
+  const kb = (bytes / 1024).toFixed(2);
+  memMeterEl.textContent = `MEM: ${kb} KB`;
+}
+
+async function exportPortableBlob() {
+  try {
+    // Gather active CSS and JS directly from the current page
+    let cssText = "";
+    const linkEl = document.querySelector('link[rel="stylesheet"]');
+    if (linkEl && linkEl.href) {
+      const res = await fetch(linkEl.href);
+      if (res.ok) cssText = await res.text();
+    }
+
+    let jsText = "";
+    const scriptEl = document.querySelector('script[src]');
+    if (scriptEl && scriptEl.src) {
+      const res = await fetch(scriptEl.src);
+      if (res.ok) jsText = await res.text();
+    }
+
+    // Snapshot current memory log into the standalone HTML bundle
+    const savedState = localStorage.getItem(MEMORY_KEY) || "{}";
+    const clone = document.documentElement.cloneNode(true);
+
+    // Inline CSS & JS so the single HTML file works 100% offline
+    const clonedLink = clone.querySelector('link[rel="stylesheet"]');
+    if (clonedLink && cssText) {
+      const styleTag = document.createElement("style");
+      styleTag.textContent = cssText;
+      clonedLink.replaceWith(styleTag);
+    }
+
+    const clonedScript = clone.querySelector('script[src]');
+    if (clonedScript && jsText) {
+      const seedScript = document.createElement("script");
+      seedScript.textContent = `if (!localStorage.getItem("${MEMORY_KEY}")) { localStorage.setItem("${MEMORY_KEY}", ${JSON.stringify(savedState)}); }\n${jsText}`;
+      clonedScript.replaceWith(seedScript);
+    }
+
+    const fullHtml = "<!DOCTYPE html>\n" + clone.outerHTML;
+    const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+    const sizeKb = (blob.size / 1024).toFixed(2);
+
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `cat-irc-portable-${Date.now()}.html`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+
+    appendMessage("", `Exported standalone single-file HTML blob (${sizeKb} KB).`, true);
+  } catch (err) {
+    appendMessage("", `Blob export notice: ${err.message}`, true);
+  }
+}
+
+if (blobBtn) {
+  blobBtn.addEventListener("click", exportPortableBlob);
+}
+  
 const modeToggleBtn = document.getElementById("modeToggle");
 const localWorkspace = document.getElementById("localWorkspace");
 const efnetFrameWrap = document.getElementById("efnetFrameWrap");
 const quickConnectBtn = document.getElementById("quickConnectBtn");
-
-  const quickConnectBtn = document.getElementById("quickConnectBtn");
 if (quickConnectBtn) {
   quickConnectBtn.addEventListener("click", () => {
     const url = document.getElementById("wsUrlInput").value.trim();
@@ -370,4 +435,5 @@ msgInput.value = "";
 // Initial welcome state
 renderUsers();
 appendMessage("", Connected to ${currentChannel}. Type /help for all commands or /connect <wss://gateway> to go live., true);
-});
+})
+updateMemoryMeter();
