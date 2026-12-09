@@ -1,49 +1,189 @@
-.irc-terminal-shell {
-  width: 100%;
-  max-width: 820px;
-  background: #000000;
-  border: 1px solid #191F1B;
-  border-radius: 10px;
-  padding: 16px;
+* { box-sizing: border-box; }
+
+:root {
+  --bg-black: #000000;
+  --green-bright: #23EA57;
+  --green-dark: #191F1B;
+  --orange-bright: #FF4E00;
+  --orange-dark: #591B00;
+  --water-bright: #1A88FF;
+  --sun-yellow: #FFD30A;
 }
 
-.ring-bar {
+body {
+  margin: 0;
+  padding: 20px;
+  background-color: var(--bg-black);
+  color: var(--green-bright);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.irc-app {
+  width: 100%;
+  max-width: 920px;
+  height: 82vh;
+  background: var(--bg-black);
+  border: 1px solid var(--green-dark);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* TOP CHANNEL BAR */
+.channel-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--green-dark);
+  border-bottom: 1px solid #26332b;
+  font-weight: bold;
+}
+
+.channel-name {
+  color: var(--green-bright);
+  font-size: 1rem;
+}
+
+.status-pill {
+  font-size: 0.72rem;
+  color: var(--sun-yellow);
+  background: var(--bg-black);
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--sun-yellow);
+}
+
+/* MAIN SPLIT: MESSAGE WINDOW + RIGHT USER LIST */
+.workspace {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.message-window {
+  flex: 1;
+  padding: 14px 16px;
+  overflow-y: auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-line {
+  line-height: 1.45;
+  font-size: 0.92rem;
+  word-break: break-word;
+}
+
+.msg-time {
+  color: #52795e;
+  margin-right: 8px;
+  font-size: 0.8rem;
+}
+
+.msg-nick {
+  color: var(--orange-bright);
+  font-weight: bold;
+  margin-right: 8px;
+}
+
+.msg-nick.self {
+  color: var(--green-bright);
+}
+
+.msg-text {
+  color: #DCEDE5;
+}
+
+.msg-system {
+  color: var(--water-bright);
+  font-style: italic;
+}
+
+/* RIGHT USER SIDEBAR */
+.user-sidebar {
+  width: 210px;
+  background: #050806;
+  border-left: 1px solid var(--green-dark);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+
+.sidebar-title {
+  font-size: 0.74rem;
+  color: var(--sun-yellow);
+  font-weight: bold;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--green-dark);
+}
+
+.user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+
+.user-list li {
+  color: var(--green-bright);
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+.user-list li.op-user {
+  color: var(--orange-bright);
+  font-weight: bold;
+}
+
+/* BOTTOM INPUT BAR */
+.input-bar {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  padding: 12px 16px;
+  background: var(--green-dark);
+  border-top: 1px solid #26332b;
 }
 
-.ring-bar input {
+.input-bar input {
   flex: 1;
-  background: #050806;
-  color: #23EA57;
-  border: 1px solid #191F1B;
+  background: var(--bg-black);
+  color: var(--green-bright);
+  border: 1px solid #26332b;
   border-radius: 6px;
-  padding: 8px 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.95rem;
 }
 
-.ring-bar button {
-  background: #191F1B;
-  color: #23EA57;
-  border: 1px solid #23EA57;
+.input-bar input:focus {
+  outline: 1px solid var(--green-bright);
+}
+
+.input-bar button {
+  background: var(--orange-dark);
+  color: var(--orange-bright);
+  border: 1px solid var(--orange-bright);
   border-radius: 6px;
-  padding: 8px 12px;
+  padding: 10px 18px;
   font-family: inherit;
   font-weight: bold;
   cursor: pointer;
 }
 
-.ring-bar button:hover {
-  background: #591B00;
-  color: #FF4E00;
-  border-color: #FF4E00;
-}
-
-#efnetFrame {
-  width: 100%;
-  height: 480px;
-  border: 1px solid #191F1B;
-  border-radius: 8px;
-  background: #000000;
+.input-bar button:hover {
+  background: var(--orange-bright);
+  color: var(--bg-black);
 }
