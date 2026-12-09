@@ -3,32 +3,6 @@ let currentChannel = "#general";
 let fullTimestampMode = true;
 const users = new Set(["@ChanOp", "+VoicedCat", "Guest"]);
 
-function renderUsers() {
-  userListEl.replaceChildren();
-
-  const getRank = (name) => {
-    if (name.startsWith("@")) return 0; // @ Ops strictly first
-    if (name.startsWith("+")) return 1; // + Voice strictly second
-    return 2;                           // Regular users third
-  };
-
-  const sorted = Array.from(users).sort((a, b) => {
-    const rankDiff = getRank(a) - getRank(b);
-    if (rankDiff !== 0) return rankDiff;
-    return a.localeCompare(b, undefined, { sensitivity: "base" });
-  });
-
-  userCountEl.textContent = String(sorted.length);
-
-  sorted.forEach((u) => {
-    const li = document.createElement("li");
-    if (u.startsWith("@")) li.className = "op-user";
-    else if (u.startsWith("+")) li.className = "voice-user";
-    li.textContent = u;
-    userListEl.appendChild(li);
-  });
-}
-
 const msgWindow = document.getElementById("messageWindow");
 const userListEl = document.getElementById("userList");
 const userCountEl = document.getElementById("userCount");
@@ -48,6 +22,39 @@ function formatTimeParts(dateObj) {
   const mmm = String(dateObj.getMilliseconds()).padStart(3, "0");
 
   return `${hh}:${mm}:${sss}:${mmm}`;
+}
+
+function appendMessage(nick, text, isSystem = false) {
+  const row = document.createElement("div");
+  row.className = "msg-line";
+
+  const now = new Date();
+
+  const timeSpan = document.createElement("span");
+  timeSpan.className = "msg-time";
+  timeSpan.dataset.ts = String(now.getTime());
+  timeSpan.textContent = `[${formatTimeParts(now)}]`;
+  row.appendChild(timeSpan);
+
+  if (isSystem) {
+    const sysSpan = document.createElement("span");
+    sysSpan.className = "msg-system";
+    sysSpan.textContent = `* ${text}`;
+    row.appendChild(sysSpan);
+  } else {
+    const nickSpan = document.createElement("span");
+    nickSpan.className = nick === currentNick ? "msg-nick self" : "msg-nick";
+    nickSpan.textContent = `<${nick}>`;
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "msg-text";
+    textSpan.textContent = text;
+
+    row.append(nickSpan, textSpan);
+  }
+
+  msgWindow.appendChild(row);
+  msgWindow.scrollTop = msgWindow.scrollHeight;
 }
 
 function renderUsers() {
@@ -74,54 +81,6 @@ function renderUsers() {
     const li = document.createElement("li");
     if (u.startsWith("@")) li.className = "op-user";
     else if (u.startsWith("+")) li.className = "voice-user";
-    li.textContent = u;
-    userListEl.appendChild(li);
-  });
-}
-
-function appendMessage(nick, text, isSystem = false) {
-  const row = document.createElement("div");
-  row.className = "msg-line";
-
-  const now = new Date();
-  const perf = performance.now();
-
-  const timeSpan = document.createElement("span");
-  timeSpan.className = "msg-time";
-  timeSpan.dataset.ts = String(now.getTime());
-  timeSpan.dataset.perf = String(perf);
-  timeSpan.textContent = `[${formatTimeParts(now, perf)}]`;
-  row.appendChild(timeSpan);
-
-  if (isSystem) {
-    const sysSpan = document.createElement("span");
-    sysSpan.className = "msg-system";
-    sysSpan.textContent = `* ${text}`;
-    row.appendChild(sysSpan);
-  } else {
-    const nickSpan = document.createElement("span");
-    nickSpan.className = nick === currentNick ? "msg-nick self" : "msg-nick";
-    nickSpan.textContent = `<${nick}>`;
-
-    const textSpan = document.createElement("span");
-    textSpan.className = "msg-text";
-    textSpan.textContent = text;
-
-    row.append(nickSpan, textSpan);
-  }
-
-  msgWindow.appendChild(row);
-  msgWindow.scrollTop = msgWindow.scrollHeight;
-}
-
-function renderUsers() {
-  userListEl.replaceChildren();
-  const sorted = Array.from(users).sort();
-  userCountEl.textContent = String(sorted.length);
-
-  sorted.forEach((u) => {
-    const li = document.createElement("li");
-    if (u.startsWith("@")) li.className = "op-user";
     li.textContent = u;
     userListEl.appendChild(li);
   });
@@ -187,8 +146,7 @@ if (timeToggleBtn) {
 
     document.querySelectorAll(".msg-time").forEach((el) => {
       const d = new Date(Number(el.dataset.ts));
-      const p = Number(el.dataset.perf);
-      el.textContent = `[${formatTimeParts(d, p)}]`;
+      el.textContent = `[${formatTimeParts(d)}]`;
     });
   });
 }
@@ -209,4 +167,4 @@ chatForm.addEventListener("submit", (e) => {
 
 // Initial welcome state
 renderUsers();
-appendMessage("", `Connected to ${currentChannel}. Use /nick <name> or /join <#channel>.`, true);
+appendMessage("", `Connected to ${currentChannel}. Use /nick <name>, /mode +v <nick>, or /join <#channel>.`, true);
