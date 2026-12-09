@@ -432,7 +432,86 @@ appendMessage(currentNick, val, false);
 msgInput.value = "";
 });
 }
-// Initial welcome state
+const MAX_LOG_BYTES = 2 * 1024 * 1024; // 2 MB strict ceiling
+
+function flushAndDownloadArchive() {
+  const archivePayload = JSON.stringify({
+    channel: currentChannel,
+    nick: currentNick,
+    flushedAt: new Date().toISOString(),
+    count: memoryState.logs.length,
+    logs: memoryState.logs
+  }, null, 2);
+
+  const blob = new Blob([archivePayload], { type: "application/json;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `efnet-log-2mb-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+
+  // Flush memory and DOM window clean
+  memoryState.logs = [];
+  msgWindow.replaceChildren();
+}
+
+function syncMemorySize() {
+  const raw = JSON.stringify(memoryState);
+  const bytes = new TextEncoder().encode(raw).length;
+
+  if (bytes >= MAX_LOG_BYTES) {
+    flushAndDownloadArchive();
+    const cleanRaw = JSON.stringify(memoryState);
+    seedEl.textContent = cleanRaw;
+    memBadge.textContent = "MEM: 0.00 KB (FLUSHED)";
+    renderLogEntry({
+      time: formatTime(new Date()),
+      nick: "",
+      text: "2 MB ceiling reached — archived log file and flushed memory clean.",
+      sys: true
+    }, true);
+    return;
+  }
+
+  seedEl.textContent = raw;
+  const kb = (bytes / 1024).toFixed(2);
+  memBadge.textContent = `MEM: ${kb} / 2048 KB`;
+}
+
+function renderLogEntry(entry, record = true) {
+  const row = document.createElement("div");
+  row.className = "msg-line";
+
+  const timeSpan = document.createElement("span");
+  timeSpan.className = "msg-time";
+  timeSpan.textContent = `[${entry.time}]`;
+  row.appendChild(timeSpan);
+
+  if (entry.sys) {
+    const sysSpan = document.createElement("span");
+    sysSpan.className = "msg-system";
+    sysSpan.textContent = `* ${entry.text}`;
+    row.appendChild(sysSpan);
+  } else {
+    const nickSpan = document.createElement("span");
+    nickSpan.className = entry.nick === currentNick ? "msg-nick self" : "msg-nick";
+    nickSpan.textContent = `<${entry.nick}>`;
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "msg-text";
+    textSpan.textContent = entry.text;
+
+    row.append(nickSpan, textSpan);
+  }
+
+  msgWindow.appendChild(row);
+  msgWindow.scrollTop = msgWindow.scrollHeight;
+
+  if (record) {
+    memoryState.logs.push(entry);
+    syncMemorySize();
+  }
+}
 renderUsers();
 appendMessage("", Connected to ${currentChannel}. Type /help for all commands or /connect <wss://gateway> to go live., true);
 })
