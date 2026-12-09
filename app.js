@@ -1,8 +1,14 @@
 document.addEventListener("DOMContentLoaded", () => {
-  let currentNick = "Guest";
-  let currentChannel = "#general";
-  let fullTimestampMode = true;
-  let socket = null;
+let currentNick = "Guest";
+let currentChannel = "#general";
+let fullTimestampMode = true;
+let socket = null;
+let showingIframe = false;
+
+const modeToggleBtn = document.getElementById("modeToggle");
+const localWorkspace = document.getElementById("localWorkspace");
+const efnetFrameWrap = document.getElementById("efnetFrameWrap");
+const quickConnectBtn = document.getElementById("quickConnectBtn");
 
   const quickConnectBtn = document.getElementById("quickConnectBtn");
 if (quickConnectBtn) {
