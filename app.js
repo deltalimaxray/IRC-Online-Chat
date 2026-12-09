@@ -6,11 +6,16 @@ const users = new Set(["@ChanOp", "+VoicedCat", "Guest"]);
 function renderUsers() {
   userListEl.replaceChildren();
 
-  // Sort order: @ Operators first -> + Voiced users second -> Regular users third
-  const rank = (name) => (name.startsWith("@") ? 0 : name.startsWith("+") ? 1 : 2);
+  const getRank = (name) => {
+    if (name.startsWith("@")) return 0; // @ Ops strictly first
+    if (name.startsWith("+")) return 1; // + Voice strictly second
+    return 2;                           // Regular users third
+  };
+
   const sorted = Array.from(users).sort((a, b) => {
-    const diff = rank(a) - rank(b);
-    return diff !== 0 ? diff : a.localeCompare(b);
+    const rankDiff = getRank(a) - getRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    return a.localeCompare(b, undefined, { sensitivity: "base" });
   });
 
   userCountEl.textContent = String(sorted.length);
