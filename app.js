@@ -10,7 +10,17 @@ const msgInput = document.getElementById("msgInput");
 
 function getTimestamp() {
   const now = new Date();
-  return now.toTimeString().slice(0, 5);
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const mmm = String(now.getMilliseconds()).padStart(3, "0");
+
+  // Extract sub-millisecond fractional part from performance.now() for nanoseconds (000–999)
+  const perf = performance.now();
+  const subMs = perf - Math.floor(perf);
+  const nnn = String(Math.floor((subMs * 1000000) % 1000)).padStart(3, "0");
+
+  return `${hh}:${mm}:${ss}:${mmm}:${nnn}`;
 }
 
 function appendMessage(nick, text, isSystem = false) {
